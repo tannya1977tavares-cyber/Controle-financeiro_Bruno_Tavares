@@ -23,7 +23,7 @@ public class LeitorBancos extends NotificationListenerService {
                 return true;
         }
         String p = pkg.toLowerCase();
-        return p.contains("sicredi") || p.contains("sicoob");
+        return p.contains("sicredi") || p.contains("sicoob") || p.contains("infinitepay") || p.contains("cloudwalk");
     }
 
     /* O Android às vezes desliga o leitor sem avisar (economia de bateria, atualização do app).
