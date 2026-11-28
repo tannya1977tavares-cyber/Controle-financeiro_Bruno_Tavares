@@ -178,6 +178,12 @@ async function sincronizar(silencioso) {
       const lidos = [];
       (itens || []).forEach(a => { const m = LE.lerAviso(a); if (m) lidos.push(Object.assign(m, { chave: "not|" + a.chave, origem: "notificacao" })); });
       lidos.sort((a, b) => a.quando - b.quando);
+      // Arquiva avisos antes de confirmar a fila, inclusive os não interpretados.
+      const arquivo = (itens || []).map(a => ({chave:a.chave,banco:LE.nomeBanco(a.pkg) || a.pkg,titulo:String(a.titulo || ""),texto:String(a.texto || ""),quando:new Date(a.quando).toISOString(),interpretado:!!LE.lerAviso(a)}));
+      for (let i=0;i<arquivo.length;i+=100) {
+        const ar = await sb.from("fin_avisos_recebidos").upsert(arquivo.slice(i,i+100),{onConflict:"chave"});
+        if(ar.error) throw new Error("Falha ao arquivar notificações");
+      }
       const r = await inserirMovs(lidos);
       if (!D.perfil) { sincronizando = false; render(); return; }
       if (r.ok) await Avisos.apagar({ chaves: (itens || []).map(a => a.chave) });
