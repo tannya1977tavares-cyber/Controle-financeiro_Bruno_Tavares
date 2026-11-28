@@ -111,6 +111,7 @@ function vencimentoDe(t, quando) {
 function nomeBanco(pkg) {
   pkg = String(pkg || "");
   if (BANCOS[pkg]) return BANCOS[pkg];
+  if (/infinitepay|cloudwalk/i.test(pkg)) return "InfinitePay";
   if (/sicredi/i.test(pkg)) return "Sicredi";
   if (/sicoob/i.test(pkg)) return "Sicoob";
   return null;
@@ -186,7 +187,7 @@ function lerExtrato(txt, nomeArquivo, banco) {
 
 
 /* ---------- extrato em PDF ou print (texto lido linha a linha) ---------- */
-const BANCOS_TEXTO = [[/nubank|nu pagamentos/, "Nubank"], [/itau|ita[uú] unibanco/, "Itaú"], [/bradesco/, "Bradesco"], [/santander/, "Santander"], [/banco do brasil|\bbb\b/, "Banco do Brasil"],
+const BANCOS_TEXTO = [[/infinitepay|cloudwalk/, "InfinitePay"], [/nubank|nu pagamentos/, "Nubank"], [/itau|ita[uú] unibanco/, "Itaú"], [/bradesco/, "Bradesco"], [/santander/, "Santander"], [/banco do brasil|\bbb\b/, "Banco do Brasil"],
   [/caixa economica|caixa tem/, "Caixa"], [/banco inter|\binter\b/, "Inter"], [/\bc6\b/, "C6"], [/picpay/, "PicPay"], [/mercado pago/, "Mercado Pago"], [/pagbank|pagseguro/, "PagBank"], [/sicoob/, "Sicoob"], [/sicredi/, "Sicredi"], [/neon/, "Neon"]];
 function bancoDoTexto(t) { const n = norm(t).slice(0, 3000); for (const [re, nome] of BANCOS_TEXTO) if (re.test(n)) return nome; return null; }
 
