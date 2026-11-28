@@ -759,6 +759,7 @@ function vMais() {
     '<section class="card"><h2>Categorias</h2>' + [["saida", "empresa", "Gastos da empresa"], ["saida", "pessoal", "Gastos pessoais"], ["entrada", null, "Entradas"]].map(([t, e, nome]) => '<h3 style="margin-top:12px">' + nome + "</h3>" + D.cats.filter(c => c.tipo === t && (!e || c.escopo === e)).map(linhaCat).join("")).join("") +
     '<div class="grid2" style="margin-top:12px"><input id="nova-cat" placeholder="Nova categoria"><select id="nova-cat-tipo"><option value="saida|empresa">Gasto da empresa</option><option value="saida|pessoal">Gasto pessoal</option><option value="entrada|empresa">Entrada da empresa</option><option value="entrada|pessoal">Entrada pessoal</option></select></div><div class="btns"><button class="pri" data-acao="criar-cat">Criar categoria</button></div></section>' +
     '<section class="card"><h2>O que o app já aprendeu</h2>' + (D.regras.length ? D.regras.map(r => { const c = catDe(r.categoria_id), p = pessoaDe(r.pessoa_id); return '<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="grow trunc">' + esc(r.padrao) + ' <span class="muted">→ ' + esc(r.cliente ? "cliente " + r.cliente : p ? p.nome : c ? c.nome : "?") + "</span></span><button class=\"small\" data-acao=\"apagar-regra\" data-id=\"" + r.id + '">Esquecer</button></div>'; }).join("") : '<p class="muted">Ainda nada. Cada resposta sua vira uma regra aqui.</p>') + "</section>" +
+    '<section class="card"><h2>Auditoria financeira</h2><p class="muted">Conferência automática a cada 15 minutos.</p><div class="btns"><button data-acao="auditoria-fin">Ver auditoria</button></div></section>' +
     '<section class="card"><h2>Ajustes</h2><div class="field"><label for="desde">Alertas de entregas a partir de</label><input type="date" id="desde" value="' + L.desde + '"></div>' +
     (NATIVO ? '<p>Leitura das notificações: <b>' + (!liberado ? "desligada" : leitor.conectado ? "ligada" : "parada pelo Android") + "</b>" + (leitor.ultimoAviso ? ' <span class="muted">(último aviso de banco: ' + diaCurto(R.diaDe(leitor.ultimoAviso)) + ")</span>" : "") + '</p><div class="btns"><button data-acao="liberar">Abrir ajustes de notificação</button><button data-acao="bateria">Bateria sem restrição</button></div>' : "") +
     '<p class="hint">Versão do app: 1.0.' + (window.VERSAO_APP || 0) + (NATIVO ? ' · <button class="small ghost" data-acao="procurar-versao">Procurar atualização</button>' : "") + "</p>" +
@@ -1547,6 +1548,11 @@ async function acao(a, ds, alvo) {
       proximoComprovante(); break;
     }
     case "abrir-excel": await abrirExcel(ds.q || "geral", ds); break;
+    case "auditoria-fin": {
+      const q = await sb.from("fin_auditoria_execucoes").select("executado_em,total,pendentes,ignorados,pares_suspeitos").order("executado_em",{ascending:false}).limit(10);
+      abrirJanela("<h2>Auditoria financeira</h2>" + (q.error ? '<p class="muted">Não foi possível consultar a auditoria.</p>' : (q.data || []).map(a => '<section class="card"><p>' + esc(new Date(a.executado_em).toLocaleString("pt-BR")) + '</p><p>Movimentações: ' + Number(a.total) + ' · Ignoradas: ' + Number(a.ignorados) + '</p><p>Pendentes: ' + Number(a.pendentes) + ' · Pares suspeitos: ' + Number(a.pares_suspeitos) + '</p></section>').join("") || '<p class="muted">Nenhuma auditoria registrada.</p>') + '<p class="muted">Suspeitas não são duplicidades confirmadas. Nenhuma correção automática.</p><div class="btns"><button data-acao="fechar">Fechar</button></div>');
+      return;
+    }
     case "procurar-versao": await procurarVersao(); msg = novaVersao ? "Tem versão nova! Veja no Início." : "Você já está na versão mais nova."; break;
     case "lev-abrir": L.tab = "lev"; salvarLocal(); render(); window.scrollTo(0, 0); return;
     case "lev-sair": L.tab = "inicio"; salvarLocal(); render(); window.scrollTo(0, 0); return;
