@@ -1245,9 +1245,15 @@ function janelaPessoa(p) {
     (p.id ? '<div class="btns"><button class="danger small" data-acao="apagar-pessoa" data-p="' + p.id + '">Apagar cadastro</button></div><p class="hint" id="ps-msg"></p>' : ""));
 }
 
-function janelaOutraEntrega(m) {
-  const ab = R.entregasAbertas(ctx()).sort((a, b) => b.carga.data.localeCompare(a.carga.data));
-  abrirJanela("<h2>De qual entrega é " + brl(m.valor) + "?</h2>" + (ab.length ? '<div class="btns col">' + ab.slice(0, 40).map(x => '<button data-acao="ligar" data-id="' + m.id + '" data-carga="' + x.carga.id + '" data-i="' + x.i + '">' + esc(x.e.cliente || "Sem nome") + " · carga " + diaCurto(x.carga.data) + " · falta " + brl(x.falta) + "</button>").join("") + "</div>" : '<p class="muted">Nenhuma entrega em aberto.</p>') + '<div class="btns"><button data-acao="fechar">Cancelar</button></div>');
+function janelaOutraEntrega(m, todas = false) {
+  const cx = ctx(), dia = pd(diaMov(m));
+  const abertas = new Set(R.entregasAbertas(cx).map(x => x.carga.id + "|" + x.i));
+  const ab = D.cargas.flatMap(c => (c.entregas || []).map((e, i) => ({ carga: c, e, i, total: R.totalEntrega(e), pago: R.pagoEntrega(cx, c.id, i), falta: R.faltaEntrega(cx, c.id, i) })))
+    .filter(x => todas || Math.abs(pd(x.carga.data) - dia) <= 7 * 86400000 || abertas.has(x.carga.id + "|" + x.i))
+    .sort((a, b) => String(b.carga.data).localeCompare(String(a.carga.data)));
+  abrirJanela("<h2>De qual entrega é " + brl(m.valor) + "?</h2>" +
+    '<div class="btns"><button data-acao="outra-entrega" data-id="' + esc(m.id) + '" data-todas="' + (todas ? "0" : "1") + '">' + (todas ? "Voltar às recentes e abertas" : "Ver todas as entregas") + '</button></div>' +
+    (ab.length ? '<div class="btns col">' + ab.map(x => '<button data-acao="ligar" data-id="' + esc(m.id) + '" data-carga="' + esc(x.carga.id) + '" data-i="' + x.i + '">' + esc(x.e.cliente || "Sem nome") + " · carga " + diaCurto(x.carga.data) + " · total " + brl(x.total) + " · recebido no banco " + brl(x.pago) + " · saldo calculado " + brl(x.falta) + "</button>").join("") + "</div>" : '<p class="muted">Nenhuma entrega encontrada.</p>') + '<div class="btns"><button data-acao="fechar">Cancelar</button></div>');
 }
 
 function janelaConta(c) {
@@ -1387,7 +1393,7 @@ async function acao(a, ds, alvo) {
     case "voltar-pessoas": L.pessoa = null; salvarLocal(); render(); return;
     case "nova-pessoa": janelaPessoa(null); return;
     case "editar-pessoa": janelaPessoa(pessoaDe(ds.p)); return;
-    case "outra-entrega": if (m) janelaOutraEntrega(m); return;
+    case "outra-entrega": if (m) janelaOutraEntrega(m, ds.todas === "1"); return;
     case "anexar-pag": janelaAnexarPagamento(ds.k); return;
     case "desligar": {
       if (!m || !m.carga_id) return;
