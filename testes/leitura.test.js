@@ -47,3 +47,8 @@ console.log("leitura: tudo certo");
   assert.deepStrictEqual([p.tipo, p.valor], ["pagfatura", 2345.67]);
   console.log("fatura: tudo certo");
 }
+
+for (const pkg of ["com.infinitepay", "io.cloudwalk.infinitepay"]) {
+ const m = L.lerAviso({pkg,titulo:"Pix recebido",texto:"Você recebeu R$ 1.000,00 de CLIENTE",quando:1});
+ assert.strictEqual(m.banco,"InfinitePay"); assert.strictEqual(m.tipo,"entrada"); assert.strictEqual(m.valor,1000);
+}
