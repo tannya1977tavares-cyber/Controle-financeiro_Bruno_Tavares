@@ -66,7 +66,7 @@ async function carregar() {
     sb.from("fin_cargas_info").select("*"),
     sb.from("fin_faltas").select("*"),
     sb.from("fin_contas").select("*").order("vencimento"),
-    sb.from("config").select("chave,dados").in("chave", ["cadastro", "custos", "saldos"]),
+    sb.from("config").select("chave,dados").in("chave", ["cadastro", "custos", "saldos", "fin_proprietario"]),
     sb.from("relatorios").select("*").order("numero", { ascending: false }),
     sb.from("profiles").select("*").eq("id", D.perfil.id).single(),
     sb.from("carga_viagem").select("*"),
@@ -86,7 +86,7 @@ async function carregar() {
   D.info = {}; q[8].data.forEach(i => { D.info[i.carga_id] = i; });
   D.faltas = q[9].data.map(f => ({ ...f, dia: String(f.dia).slice(0, 10) }));
   const cfgDe = k => ((q[11].data || []).find(x => x.chave === k) || {}).dados || null;
-  D.cadastro = cfgDe("cadastro"); D.custosCfg = cfgDe("custos"); D.saldos = cfgDe("saldos") || {};
+  D.proprietario = cfgDe("fin_proprietario") || {}; D.cadastro = cfgDe("cadastro"); D.custosCfg = cfgDe("custos"); D.saldos = cfgDe("saldos") || {};
   if (D.cadastro) R.definirFornecedores(D.cadastro.fornecedores);
   D.rels = q[12].data || [];
   D.viag = (q[14] && !q[14].error && q[14].data) || [];
@@ -554,11 +554,39 @@ function vMovs() {
   return h + "</section>";
 }
 
+function dadosProprietario() {
+  const p = D.proprietario || {};
+  return { salario: 2000, comissao: 250, nome: "Bruno Tavares", extras: [], ...p };
+}
+function resumoProprietario() {
+  const p = dadosProprietario(), mes = L.mes, hoje = hojeS(), de = mes + "-01", fim = fimMes(mes), ate = fim < hoje ? fim : hoje;
+  const semanas = P.semanas(ctx(), R.segunda(fim), 6, hoje, euNome()).filter(w => w.ate.slice(0,7) === mes && w.ate >= "2026-11-01" && w.ate < hoje);
+  const batidas = semanas.filter(w => w.liquido >= metaSemana()).length;
+  const salario = mes >= "2026-12" && de <= hoje ? +p.salario : 0;
+  const extras = p.extras.filter(x => x.dia >= de && x.dia <= ate);
+  const motorista = de <= ate ? P.pessoal(ctx(), de, ate, euNome()).salario : 0;
+  const comissao = batidas * +p.comissao;
+  return {p, salario, comissao, batidas, extras, motorista, total: r2(salario + comissao + motorista + extras.reduce((a,x)=>a + +x.valor,0))};
+}
+function cartaoProprietario() {
+  const x = resumoProprietario();
+  return '<h2 style="margin-top:16px">Proprietário</h2><section class="card"><div class="row"><b>' + esc(x.p.nome) + '</b><button class="small" data-acao="prop-editar">Editar cadastro</button></div><p class="hint">' + esc(L.mes) + ' · Proprietário e motorista</p>' + navMes("mes") +
+  '<div class="row"><span>Salário fixo</span><b>' + brl(x.salario) + '</b></div><div class="row"><span>Comissões (' + x.batidas + ' semanas)</span><b>' + brl(x.comissao) + '</b></div><div class="row"><span>Motorista</span><b>' + brl(x.motorista) + '</b></div>' +
+  x.extras.map(e=>'<div class="row"><span>' + esc(e.nome) + '</span><b>' + brl(e.valor) + '</b></div>').join("") +
+  '<div class="row"><b>Total de ganhos</b><b class="pos">' + brl(x.total) + '</b></div><p class="hint">Ganhos calculados, não pagamentos. Comissão de semanas encerradas; valores sujeitos à revisão dos registros e da meta.</p></section>';
+}
+function janelaProprietario() {
+  const p = dadosProprietario();
+  abrirJanela('<h2>Cadastro pessoal</h2><div class="field"><label>Nome</label><input id="prop-nome" value="' + esc(p.nome) + '"></div><div class="field"><label>Salário mensal (R$)</label><input id="prop-sal" inputmode="decimal" value="' + esc(p.salario) + '"></div><div class="field"><label>Comissão semanal (R$)</label><input id="prop-com" inputmode="decimal" value="' + esc(p.comissao) + '"></div><h2>Outros ganhos</h2><p class="hint">Edite descrição, data e valor. Para remover um ganho, apague sua descrição e valor.</p><div id="prop-extras">' + p.extras.map(e=>linhaExtra(e)).join("") + '</div><div class="btns"><button data-acao="prop-extra">+ Outro ganho</button><button class="pri" data-acao="prop-salvar">Salvar</button><button data-acao="fechar">Cancelar</button></div>');
+}
+function linhaExtra(e = {}) {
+  return '<div class="prop-extra"><input class="prop-en" placeholder="Nome do ganho" value="' + esc(e.nome || "") + '"><input class="prop-ed" type="date" value="' + esc(e.dia || hojeS()) + '"><input class="prop-ev" inputmode="decimal" placeholder="Valor (R$)" value="' + esc(e.valor ?? "") + '"></div>';
+}
 function vPessoas() {
   if (L.pessoa) return vFicha(pessoaDe(L.pessoa));
   const ate = hojeS(), de = L.mes + "-01";
   return '<div class="btns"><button class="pri" data-acao="nova-pessoa">+ Cadastrar pessoa</button><button data-acao="abrir-excel" data-q="descarga">' + (gerandoExcel === "descarga" ? "Montando…" : "Controle de Descarga no Excel") + "</button></div>" +
-    ["vendedor", "ajudante"].map(t => {
+    cartaoProprietario() + ["vendedor", "ajudante"].map(t => {
       const ps = D.pessoas.filter(p => p.tipo === t);
       return '<h2 style="margin-top:16px">' + (t === "vendedor" ? "Vendedores" : "Ajudantes") + "</h2>" + (ps.length ? ps.map(p => {
         const f = R.ficha(ctx(), p, de, ate);
@@ -1353,6 +1381,23 @@ async function acao(a, ds, alvo) {
     case "pn-gper": L.pnGPer = ds.v; salvarLocal(); render(); return;
     case "pn-gesc": L.pnGEsc = ds.v; salvarLocal(); render(); return;
     case "pn-meta": abrirJanela('<h2>Meta de lucro da semana</h2><p class="hint">Lucro líquido da Tijolos Tavares que você quer fazer de segunda a domingo.</p><div class="field"><label for="pn-meta-v">Meta (R$)</label><input id="pn-meta-v" inputmode="decimal" value="' + String(metaSemana()).replace(".", ",") + '"></div><div class="btns"><button class="pri" data-acao="pn-meta-ok">Salvar</button><button data-acao="fechar">Cancelar</button></div>'); return;
+    case "prop-editar": janelaProprietario(); return;
+    case "prop-extra": document.getElementById("prop-extras").insertAdjacentHTML("beforeend", linhaExtra()); return;
+    case "prop-salvar": {
+      const nome = valorDe("prop-nome").trim(), salario = parseValor(valorDe("prop-sal")), comissao = parseValor(valorDe("prop-com"));
+      if (!nome || !Number.isFinite(salario) || salario < 0 || !Number.isFinite(comissao) || comissao < 0) { alert("Confira nome, salário e comissão."); return; }
+      const extras = [];
+      for (const el of document.querySelectorAll("#prop-extras .prop-extra")) {
+        const n = el.querySelector(".prop-en").value.trim(), dia = el.querySelector(".prop-ed").value, raw = el.querySelector(".prop-ev").value.trim(), v = parseValor(raw);
+        if (!n && !raw) continue;
+        if (!n || !dia || !(v > 0)) { alert("Confira descrição, data e valor dos ganhos extras."); return; }
+        extras.push({nome:n,dia,valor:r2(v)});
+      }
+      const novo = {nome,salario:r2(salario),comissao:r2(comissao),extras};
+      const q = await sb.from("config").upsert({chave:"fin_proprietario",dados:novo},{onConflict:"chave"});
+      if(q.error){alert(falhou(q.error,"salvar cadastro"));return;}
+      D.proprietario=novo; fecharJanela(); render(); return;
+    }
     case "pn-meta-ok": { const v = parseValor(valorDe("pn-meta-v")); if (!(v > 0)) { alert("Coloque o valor da meta."); return; } L.meta = r2(v); salvarLocal(); fecharJanela(); break; }
     case "pn-ir": fecharJanela(); L.tab = ds.t; L.pessoa = null; if (ds.forn) L.vistaCargas = "forn"; msg = ""; salvarLocal(); render(); window.scrollTo(0, 0); return;
     case "perg-depois": L.pergFechado = Date.now(); salvarLocal(); fecharJanela(); return;
