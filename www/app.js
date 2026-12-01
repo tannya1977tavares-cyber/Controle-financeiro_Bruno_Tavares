@@ -125,7 +125,10 @@ async function sessaoCaiu() {
   erro = "Seu acesso saiu (você saiu da conta em outro app ou celular). Entre de novo: nada do que estava esperando vai ser lançado duas vezes.";
   render();
 }
-sb.auth.onAuthStateChange((ev, sess) => { if (ev === "SIGNED_OUT" && D.perfil) sessaoCaiu(); });
+sb.auth.onAuthStateChange((ev, sess) => {
+  if (ev === "SIGNED_OUT" && FamApp.emModoFamilia()) { FamApp.limpar(); D = vazio(); erro = "Seu acesso saiu. Entre de novo."; render(); return; }
+  if (ev === "SIGNED_OUT" && D.perfil) sessaoCaiu();
+});
 
 function linhaMov(m, origem) {
   return { chave: m.chave, origem, quando: new Date(m.quando).toISOString(), tipo: m.tipo, valor: m.valor, contraparte: m.contraparte || "", texto: (m.texto || "").slice(0, 500), banco: m.banco || "Nubank" };
@@ -170,11 +173,14 @@ async function inserirMovs(lista) {
 }
 
 async function sincronizar(silencioso) {
-  if (sincronizando) return; sincronizando = true;
+  if (sincronizando) return;
+  if (FamApp.emModoFamilia()) { sincronizando = true; try { await FamApp.carregar(); await FamApp.sincronizarAvisos(); } catch (e) {} sincronizando = false; FamApp.renderFam(); return; }
+  sincronizando = true;
   try {
     if (Avisos) {
       try { const st = await Avisos.status(); liberado = !!st.liberado; leitor = { conectado: st.conectado !== false, ultimoAviso: +st.ultimoAviso || 0 }; } catch (e) {}
-      const { itens } = await Avisos.pegar();
+      // só os avisos deste titular (os antigos, sem dono, são do Bruno: era o único usuário)
+      const { itens } = await Avisos.pegar({ titular: D.perfil.id, semDono: true });
       const lidos = [];
       (itens || []).forEach(a => { const m = LE.lerAviso(a); if (m) lidos.push(Object.assign(m, { chave: "not|" + a.chave, origem: "notificacao" })); });
       lidos.sort((a, b) => a.quando - b.quando);
@@ -363,9 +369,10 @@ const ICON = {
   semana: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   planilhas: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
   painel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  familia: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 17.5s-3-1.8-3-3.6a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 1.8-3 3.6-3 3.6z"/>',
   mais: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
 };
-const TABS = [["inicio", "Início"], ["cargas", "Cargas"], ["movs", "Movimentos"], ["pessoas", "Pessoas"], ["semana", "Agenda"], ["planilhas", "Excel"]];
+const TABS = [["inicio", "Início"], ["cargas", "Cargas"], ["movs", "Movimentos"], ["pessoas", "Pessoas"], ["semana", "Agenda"], ["planilhas", "Excel"], ["familia", "Família"]];
 const svg = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[k] + "</svg>";
 
 /* ---------- pedaços de tela ---------- */
@@ -1136,21 +1143,49 @@ function janelaDiaMovs(dia) {
 }
 
 function vLogin() {
-  return '<section class="card" style="margin-top:24px"><h2>Entrar</h2><p class="muted">Use o mesmo acesso de administrador do app da Tijolos Tavares.</p><form id="login"><div class="field"><label for="lg-email">E-mail</label><input id="lg-email" type="email" autocomplete="username" value="bruno@tijolostavares.app"></div><div class="field"><label for="lg-senha">Senha</label><input id="lg-senha" type="password" autocomplete="current-password"></div>' + (erro ? '<div class="errmsg">' + esc(erro) + "</div>" : "") + '<div class="btns"><button class="pri" type="submit">Entrar</button></div></form></section>';
+  return '<section class="card" style="margin-top:24px"><h2>Entrar</h2><p class="muted">Use o seu e-mail e a sua senha. Cada pessoa tem o próprio acesso.</p><form id="login"><div class="field"><label for="lg-email">E-mail</label><input id="lg-email" type="email" autocomplete="username" value="' + esc(ler("ultimo-email", "")) + '"></div><div class="field"><label for="lg-senha">Senha</label><input id="lg-senha" type="password" autocomplete="current-password"></div>' + (erro ? '<div class="errmsg">' + esc(erro) + "</div>" : "") + (msg ? '<div class="okmsg">' + esc(msg) + "</div>" : "") + '<div class="btns"><button class="pri" type="submit">Entrar</button></div></form>' +
+    '<div class="btns"><button class="small ghost" type="button" data-acao="primeiro-acesso">Primeiro acesso (recebi convite)</button><button class="small ghost" type="button" data-acao="esqueci-senha">Esqueci a senha</button></div></section>';
+}
+
+/* primeiro acesso de quem foi convidado (ex.: Josias): a própria pessoa cria a senha; ninguém mais vê */
+function janelaPrimeiroAcesso() {
+  abrirJanela('<h2>Primeiro acesso</h2><p class="muted">Use o e-mail que o Bruno colocou no convite e crie a sua senha.</p><div class="field"><label for="pa-email">E-mail</label><input id="pa-email" type="email" autocomplete="username"></div><div class="field"><label for="pa-s1">Crie uma senha (mínimo 8)</label><input id="pa-s1" type="password" autocomplete="new-password"></div><div class="field"><label for="pa-s2">Repita a senha</label><input id="pa-s2" type="password" autocomplete="new-password"></div><div id="pa-msg"></div><div class="btns"><button class="pri" data-acao="primeiro-acesso-ok">Criar acesso</button><button data-acao="fechar">Fechar</button></div>');
+}
+async function primeiroAcessoOk() {
+  const email = valorDe("pa-email").trim().toLowerCase(), s1 = valorDe("pa-s1"), s2 = valorDe("pa-s2"), out = document.getElementById("pa-msg");
+  const ruim = t => { out.innerHTML = '<div class="errmsg">' + esc(t) + "</div>"; };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return ruim("Coloque um e-mail válido.");
+  if (s1.length < 8) return ruim("A senha precisa de pelo menos 8 caracteres.");
+  if (s1 !== s2) return ruim("As duas senhas estão diferentes.");
+  const r = await sb.auth.signUp({ email, password: s1 });
+  if (r.error) return ruim("Não deu pra criar: " + r.error.message);
+  if (!r.data.session) { fecharJanela(); msg = "Enviamos um e-mail de confirmação. Confirme e depois entre aqui."; render(); return; }
+  fecharJanela(); gravar("ultimo-email", email);
+  try { await sb.rpc("fam_entrar"); } catch (e) {}
+  await entrar(r.data.user);
+}
+async function esqueciSenha() {
+  const email = valorDe("lg-email").trim().toLowerCase();
+  if (!email) { erro = "Escreva o seu e-mail no campo acima e toque de novo em Esqueci a senha."; render(); return; }
+  const r = await sb.auth.resetPasswordForEmail(email);
+  erro = r.error ? "Não deu pra enviar: " + r.error.message : ""; msg = r.error ? "" : "Se esse e-mail tiver acesso, chega uma mensagem para criar uma senha nova.";
+  render();
 }
 
 function render() {
+  if (FamApp.emModoFamilia()) return FamApp.renderFam(); // login do Josias: só o módulo Família, nada da empresa
   const nav = document.getElementById("nav"), syncbtn = document.getElementById("syncbtn");
   if (!D.perfil) { nav.hidden = true; syncbtn.hidden = true; document.getElementById("cfgbtn").hidden = true; main.innerHTML = vLogin(); return; }
   nav.hidden = false; syncbtn.hidden = false; document.getElementById("cfgbtn").hidden = false; syncbtn.textContent = sincronizando ? "Atualizando…" : "Atualizar";
   const nPend = D.movs.filter(m => m.pendente && !m.ignorado).length + R.alertas(ctx(), Date.now(), L.desde).length + R.cargasSemAjudante(ctx(), hojeS(), L.desde).length;
+  document.getElementById("tabs").style.gridTemplateColumns = "repeat(" + TABS.length + ",minmax(0,1fr))";
   document.getElementById("tabs").innerHTML = TABS.map(([k, t]) => '<button data-tab="' + k + '"' + (L.tab === k ? ' aria-current="page"' : "") + ">" + svg(k) + t + (k === "inicio" && nPend ? '<span class="badge">' + nPend + "</span>" : "") + "</button>").join("");
   if (modal.querySelector("[data-pop]")) fecharJanela(); // a pergunta respondida sai; a próxima aparece depois de desenhar
   const bb = document.getElementById("brandbtn");
   bb.innerHTML = L.tab === "painel" && !L.pnVista ? "Financeiro Tavares" : svg("painel") + "Painel";
   bb.classList.toggle("pill", !(L.tab === "painel" && !L.pnVista));
   const topo = (erro ? '<div class="errmsg" role="alert">' + esc(erro) + "</div>" : "") + (msg ? '<div class="okmsg" role="status">' + esc(msg) + "</div>" : "");
-  main.innerHTML = topo + ({ inicio: vInicio, cargas: vCargas, movs: vMovs, pessoas: vPessoas, semana: vAgenda, planilhas: vPlanilhas, mais: vMais, lev: vLev, painel: vPainel })[L.tab]();
+  main.innerHTML = topo + ({ inicio: vInicio, cargas: vCargas, movs: vMovs, pessoas: vPessoas, semana: vAgenda, planilhas: vPlanilhas, mais: vMais, lev: vLev, painel: vPainel, familia: FamApp.vBruno })[L.tab]();
   document.getElementById("cfgbtn").setAttribute("aria-pressed", L.tab === "mais");
   if (L.tab === "inicio") mostrarAlertasSePrecisar();
   if (L.tab === "painel") { mostrarAlertasSePrecisar(); mostrarPerguntaSePrecisar(); }
@@ -1440,6 +1475,9 @@ async function acao(a, ds, alvo) {
       fecharJanela(); msg = "Recebimento salvo."; break;
     }
     case "novo-mov": janelaNovoMov(); return;
+    case "primeiro-acesso": janelaPrimeiroAcesso(); return;
+    case "primeiro-acesso-ok": await primeiroAcessoOk(); return;
+    case "esqueci-senha": await esqueciSenha(); return;
     case "importar": janelaImportar(); return;
     case "ficha": L.pessoa = ds.p; salvarLocal(); render(); window.scrollTo(0, 0); return;
     case "voltar-pessoas": L.pessoa = null; salvarLocal(); render(); return;
@@ -1454,7 +1492,7 @@ async function acao(a, ds, alvo) {
       if (ok) { await desfazerPagamento(antes[0], antes[1]); msg = "Pagamento desvinculado. Ele volta para \"Preciso de você\"."; }
       break;
     }
-    case "sair": { D.perfil = null; await sb.auth.signOut({ scope: "local" }); D = vazio(); erro = ""; render(); return; }
+    case "sair": { FamApp.limpar(); D.perfil = null; await sb.auth.signOut({ scope: "local" }); D = vazio(); erro = ""; render(); return; }
 
     case "resp": {
       const c = catDe(ds.cat); if (!m || !c) return;
@@ -1742,7 +1780,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("#brandbtn")) { if (!D.perfil) return; fecharJanela(); abrirPainel(); render(); window.scrollTo(0, 0); return; }
   if (e.target.closest("#cfgbtn")) { L.tab = L.tab === "mais" ? "inicio" : "mais"; L.pessoa = null; msg = ""; salvarLocal(); render(); window.scrollTo(0, 0); return; }
   const t = e.target.closest("[data-tab]");
-  if (t) { L.tab = t.dataset.tab; if (L.tab !== "pessoas") L.pessoa = null; msg = ""; salvarLocal(); render(); window.scrollTo(0, 0); return; }
+  if (t) { L.tab = t.dataset.tab; if (L.tab !== "pessoas") L.pessoa = null; msg = ""; salvarLocal(); render(); window.scrollTo(0, 0); if (L.tab === "familia") FamApp.abrirParaBruno().then(render); return; }
   const b = e.target.closest("[data-acao]");
   if (!b) return;
   if (b.dataset.acao === "fechar-fundo" && e.target !== b) return;
@@ -1792,8 +1830,14 @@ function ouvirMudancas() {
 }
 
 async function entrar(user) {
-  const { data } = await sb.from("profiles").select("*").eq("id", user.id).single();
-  if (!data || !data.admin) { await sb.auth.signOut({ scope: "local" }); erro = "Esse app é só pro administrador."; render(); return; }
+  if (user.email) gravar("ultimo-email", user.email);
+  const { data } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  // sem perfil da equipe: pode ser alguém da família (Josias), que só vê o módulo Família
+  if (!data) {
+    if (await FamApp.iniciar(user)) return;
+    FamApp.limpar(); await sb.auth.signOut({ scope: "local" }); erro = "Esse acesso ainda não foi liberado. Peça o convite ao Bruno."; render(); return;
+  }
+  if (!data.admin) { await sb.auth.signOut({ scope: "local" }); erro = "Esse app é só pro administrador."; render(); return; }
   D.perfil = data; erro = "";
   abrirPainel();
   main.innerHTML = '<div class="carregando">Carregando…</div>';
@@ -1802,6 +1846,9 @@ async function entrar(user) {
   sincronizar(true);
   pegarCompartilhados();
   procurarVersao().then(() => { if (novaVersao) render(); });
+  // celular do Bruno: os avisos já capturados (sem dono) continuam sendo dele
+  if (Avisos && Avisos.dono) Avisos.dono().then(d => { if (d.dono == null) Avisos.definirDono({ uid: data.id, adotar: true }); }).catch(() => {});
+  FamApp.abrirParaBruno().then(() => { if (L.tab === "familia") render(); }).catch(() => {});
 }
 
 (async function iniciar() {

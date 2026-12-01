@@ -219,3 +219,5 @@ button.pn-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px
 .pn-contas{grid-template-columns:1fr 1fr}
 .pn-tile.pn-tot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px;border-radius:12px;background:var(--field);border:1px solid var(--line)}
 [data-longo]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* barra com 7 abas (Bruno com Família): letra um pouco menor para caber em celular de 360px */
+.tabs .in[style*="repeat(7"] button{font-size:calc(10.5px*min(var(--fs,1),1.08));letter-spacing:-.2px}
