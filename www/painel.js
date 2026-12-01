@@ -19,27 +19,27 @@ const mesCurto = k => MESES[+k.slice(5, 7) - 1] + "/" + k.slice(2, 4);
 
 /* dois jeitos de ver o lucro da empresa:
    "caixa"  = o que entrou menos o que saiu do banco (o tijolo só conta quando você paga a cerâmica);
-   "tijolo" = já desconta o tijolo de cada carga no dia em que foi carregada (só o que foi carregado de fato),
-              mesmo sem ter pago ainda; os pagamentos à cerâmica saem da conta pra não descontar duas vezes. */
+   "tijolo" = lucro só das cargas carregadas/entregues, no dia em que carregaram (venda − tijolo − custos da viagem). */
 let MODO = "caixa";
 const definirModo = m => { MODO = m === "tijolo" ? "tijolo" : "caixa"; };
 const ehTijolo = nome => /^compra de tijolo/i.test(nome || "");
 function tijoloCarregado(ctx, de, ate) {
   return r2(ctx.cargas.filter(c => { const d = String(c.data).slice(0, 10); return d >= de && d <= ate && R.jaSaiu(c, ate); }).reduce((s, c) => s + R.resumoCarga(ctx, c).tijolo, 0));
 }
-// modo tijolo: só cargas Carregada/Entregue. Pix de cliente ou gasto ligado a carga ainda Agendada fica de fora até ela carregar.
-function semAgendadas(ctx, ate) {
-  const fora = new Set((ctx.cargas || []).filter(c => !R.jaSaiu(c, ate)).map(c => c.id));
-  return fora.size ? Object.assign({}, ctx, { movs: (ctx.movs || []).filter(m => !m.carga_id || !fora.has(m.carga_id)) }) : ctx;
-}
+// modo tijolo (pedido do Bruno, 01/12): só as cargas carregadas/entregues na semana, no dia em que carregaram.
+// Lucro de cada carga = venda − tijolo − gastos da viagem − descarga − carregamento − motorista (mesma conta da tela da carga).
 function empresa(ctx, de, ate, eu) {
-  if (MODO === "tijolo") ctx = semAgendadas(ctx, ate);
-  const e = R.liquido(ctx, de, ate, eu).empresa;
-  if (MODO !== "tijolo") return e;
-  const pagoCer = r2(e.saidas.filter(x => ehTijolo(x.nome)).reduce((s, x) => s + x.v, 0)), tij = tijoloCarregado(ctx, de, ate);
-  const saidas = e.saidas.filter(x => !ehTijolo(x.nome)).concat(tij ? [{ nome: "Tijolo das cargas (carregado)", v: tij }] : []).sort((a, b) => b.v - a.v);
-  const saiu = r2(e.saiu - pagoCer + tij);
-  return { entrou: e.entrou, saiu, liquido: r2(e.entrou - saiu), entradas: e.entradas, saidas, pagoCer, tijolo: tij };
+  if (MODO !== "tijolo") return R.liquido(ctx, de, ate, eu).empresa;
+  const t = { venda: 0, tijolo: 0, gastos: 0, ajud: 0, carreg: 0, mot: 0 }; let n = 0;
+  ctx.cargas.filter(c => { const d = String(c.data).slice(0, 10); return d >= de && d <= ate && R.jaSaiu(c, ate); }).forEach(c => {
+    const r = R.resumoCarga(ctx, c); n++;
+    t.venda += r.venda; t.tijolo += r.tijolo; t.gastos += r.gastosTotal; t.ajud += r.ajudTotal; t.carreg += r.carregamento; t.mot += r.motoristaTotal;
+  });
+  const entradas = t.venda ? [{ nome: "Venda das cargas carregadas (" + n + ")", v: r2(t.venda) }] : [];
+  const saidas = [["Tijolo (cerâmica)", t.tijolo], ["Gastos da viagem", t.gastos], ["Descarga (ajudantes)", t.ajud], ["Carregamento", t.carreg], ["Motorista", t.mot]]
+    .map(([nome, v]) => ({ nome, v: r2(v) })).filter(x => x.v).sort((a, b) => b.v - a.v);
+  const entrou = r2(t.venda), saiu = r2(saidas.reduce((s, x) => s + x.v, 0));
+  return { entrou, saiu, liquido: r2(entrou - saiu), entradas, saidas, tijolo: r2(t.tijolo), cargas: n };
 }
 
 /* lucro líquido da empresa dia a dia na semana (segunda a domingo), acumulando: a linha sobe com o que entra e desce com as despesas */
