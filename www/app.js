@@ -1143,8 +1143,13 @@ function janelaDiaMovs(dia) {
 }
 
 function vLogin() {
-  return '<section class="card" style="margin-top:24px"><h2>Entrar</h2><p class="muted">Use o seu e-mail e a sua senha. Cada pessoa tem o próprio acesso.</p><form id="login"><div class="field"><label for="lg-email">E-mail</label><input id="lg-email" type="email" autocomplete="username" value="' + esc(ler("ultimo-email", "")) + '"></div><div class="field"><label for="lg-senha">Senha</label><input id="lg-senha" type="password" autocomplete="current-password"></div>' + (erro ? '<div class="errmsg">' + esc(erro) + "</div>" : "") + (msg ? '<div class="okmsg">' + esc(msg) + "</div>" : "") + '<div class="btns"><button class="pri" type="submit">Entrar</button></div></form>' +
-    '<div class="btns"><button class="small ghost" type="button" data-acao="primeiro-acesso">Primeiro acesso (recebi convite)</button><button class="small ghost" type="button" data-acao="esqueci-senha">Esqueci a senha</button></div></section>';
+  return '<section class="card" style="margin-top:24px"><h2>Entrar</h2><p class="muted">Use o seu nome e a sua senha. Cada pessoa tem o próprio acesso.</p><form id="login"><div class="field"><label for="lg-email">Nome</label><input id="lg-email" type="text" autocapitalize="none" autocorrect="off" autocomplete="username" value="' + esc(ler("ultimo-email", "")) + '"></div><div class="field"><label for="lg-senha">Senha</label><input id="lg-senha" type="password" autocomplete="current-password"></div>' + (erro ? '<div class="errmsg">' + esc(erro) + "</div>" : "") + (msg ? '<div class="okmsg">' + esc(msg) + "</div>" : "") + '<div class="btns"><button class="pri" type="submit">Entrar</button></div></form></section>';
+}
+/* mesmo formato do login criado no servidor (email_login): "JOSIAS" -> josias@tijolostavares.app; e-mail completo passa direto */
+function emailDoLogin(t) {
+  t = String(t || "").trim();
+  if (t.includes("@")) return t.toLowerCase();
+  return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "") + "@tijolostavares.app";
 }
 
 /* primeiro acesso de quem foi convidado (ex.: Josias): a própria pessoa cria a senha; ninguém mais vê */
@@ -1793,8 +1798,8 @@ document.addEventListener("change", e => {
 document.addEventListener("submit", async e => {
   if (e.target.id !== "login") return;
   e.preventDefault();
-  const { data, error } = await sb.auth.signInWithPassword({ email: valorDe("lg-email").trim(), password: valorDe("lg-senha") });
-  if (error) { erro = "E-mail ou senha errados."; render(); return; }
+  const { data, error } = await sb.auth.signInWithPassword({ email: emailDoLogin(valorDe("lg-email")), password: valorDe("lg-senha") });
+  if (error) { erro = "Nome ou senha errados."; render(); return; }
   await entrar(data.user);
 });
 document.getElementById("syncbtn").addEventListener("click", () => { erro = ""; sincronizar(false); render(); });
@@ -1830,7 +1835,7 @@ function ouvirMudancas() {
 }
 
 async function entrar(user) {
-  if (user.email) gravar("ultimo-email", user.email);
+  if (user.email) gravar("ultimo-email", user.email.replace(/@tijolostavares\.app$/, ""));
   const { data } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
   // sem perfil da equipe: pode ser alguém da família (Josias), que só vê o módulo Família
   if (!data) {
