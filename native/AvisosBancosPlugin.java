@@ -100,9 +100,25 @@ public class AvisosBancosPlugin extends Plugin {
     public void pegar(PluginCall call) {
         try {
             JSObject r = new JSObject();
-            r.put("itens", new JSArray(Fila.ler(getContext()).toString()));
+            // só os avisos do titular logado: nunca entrega aviso de um titular para o outro
+            r.put("itens", new JSArray(Fila.lerDo(getContext(), call.getString("titular", ""), Boolean.TRUE.equals(call.getBoolean("semDono", false))).toString()));
             call.resolve(r);
         } catch (Exception e) { call.reject("Não deu pra ler os avisos"); }
+    }
+
+    @PluginMethod
+    public void dono(PluginCall call) {
+        JSObject r = new JSObject();
+        String d = Fila.dono(getContext());
+        r.put("dono", d == null ? JSObject.NULL : d);
+        call.resolve(r);
+    }
+
+    /** Consentimento: quem usa este celular autoriza capturar os avisos dos próprios bancos ("" desliga). */
+    @PluginMethod
+    public void definirDono(PluginCall call) {
+        Fila.definirDono(getContext(), call.getString("uid", ""), Boolean.TRUE.equals(call.getBoolean("adotar", false)));
+        call.resolve();
     }
 
     @PluginMethod
