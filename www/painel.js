@@ -27,7 +27,13 @@ const ehTijolo = nome => /^compra de tijolo/i.test(nome || "");
 function tijoloCarregado(ctx, de, ate) {
   return r2(ctx.cargas.filter(c => { const d = String(c.data).slice(0, 10); return d >= de && d <= ate && R.jaSaiu(c, ate); }).reduce((s, c) => s + R.resumoCarga(ctx, c).tijolo, 0));
 }
+// modo tijolo: só cargas Carregada/Entregue. Pix de cliente ou gasto ligado a carga ainda Agendada fica de fora até ela carregar.
+function semAgendadas(ctx, ate) {
+  const fora = new Set((ctx.cargas || []).filter(c => !R.jaSaiu(c, ate)).map(c => c.id));
+  return fora.size ? Object.assign({}, ctx, { movs: (ctx.movs || []).filter(m => !m.carga_id || !fora.has(m.carga_id)) }) : ctx;
+}
 function empresa(ctx, de, ate, eu) {
+  if (MODO === "tijolo") ctx = semAgendadas(ctx, ate);
   const e = R.liquido(ctx, de, ate, eu).empresa;
   if (MODO !== "tijolo") return e;
   const pagoCer = r2(e.saidas.filter(x => ehTijolo(x.nome)).reduce((s, x) => s + x.v, 0)), tij = tijoloCarregado(ctx, de, ate);

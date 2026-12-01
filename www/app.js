@@ -848,7 +848,7 @@ function vPainel() {
   let h = '<section class="card pn-hero"><div class="row"><h2 style="margin:0">Lucro líquido da semana</h2><button class="small ghost" data-acao="pn-meta">Meta ' + brl0(meta) + "</button></div>" +
     '<div class="nav"><button class="small" data-acao="pn-semana" data-n="-7" aria-label="Semana anterior">‹</button><b>' + diaCurto(seg) + " a " + diaCurto(addDias(seg, 6)) + '</b><button class="small" data-acao="pn-semana" data-n="7" aria-label="Próxima semana">›</button></div>' +
     filtrosPn("pn-modo", L.pnModo === "tijolo" ? "tijolo" : "caixa", [["caixa", "Pelo banco"], ["tijolo", "Já descontando o tijolo"]]) +
-    (L.pnModo === "tijolo" ? '<p class="hint">Desconta o tijolo de cada carga no dia em que foi carregada (só o que foi carregado), mesmo sem ter pago a cerâmica. O que você paga à cerâmica não é descontado de novo.</p>' : "") +
+    (L.pnModo === "tijolo" ? '<p class="hint">Só conta cargas carregadas e entregues. Desconta o tijolo no dia em que a carga foi carregada, mesmo sem ter pago a cerâmica. Pix ou gasto de carga ainda agendada entra quando ela carregar.</p>' : "") +
     '<div class="pn-big"><span class="' + (s.total >= 0 ? "pos" : "neg") + '">' + brl0(s.total) + '</span><small>de ' + brl0(meta) + " · " + rt.pct + "%</small></div>" +
     '<div class="pn-prog"><i style="width:' + Math.min(100, rt.pct) + '%"></i></div><p style="margin:8px 0 0">' + status + "</p>" +
     (atual && rt.previsao != null && !rt.batida ? '<p class="hint">No ritmo de agora, a semana fecha em ' + brl0(rt.previsao) + (rt.previsao >= meta ? ": dá pra bater." : ".") + "</p>" : "") +
