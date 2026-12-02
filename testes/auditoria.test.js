@@ -47,7 +47,7 @@ const ex = P.extratoPessoa(cv, raf, "2026-10-01", "2026-11-26");
 assert.strictEqual(ex.inicial, 0); assert.ok(ex.linhas.some(x => x.tipo === "acerto")); assert.ok(ex.linhas.some(x => x.tipo === "comissao"));
 // painel no modo tijolo: Pix de cliente de carga Agendada não entra
 const ca = Object.assign({}, ctx, { movs: [{ id: 20, tipo: "entrada", escopo: "empresa", valor: 1040, quando: "2026-11-25T12:00:00", carga_id: "k2" }, { id: 21, tipo: "entrada", escopo: "empresa", valor: 500, quando: "2026-11-25T13:00:00", carga_id: "k3" }] });
-P.definirModo("tijolo"); const et = P.empresa(ca, "2026-11-25", "2026-11-25", "Bruno"); P.definirModo("caixa");
-assert.strictEqual(et.entrou, 500);
+P.definirModo("tijolo"); const et = P.empresa(ca, "2026-11-20", "2026-11-26", "Bruno"), e25 = P.empresa(ca, "2026-11-25", "2026-11-25", "Bruno"); P.definirModo("caixa");
+assert.strictEqual(et.entrou, 4500); assert.strictEqual(et.cargas, 2); assert.strictEqual(e25.entrou, 0); // k1 Entregue + k3 Carregada; k2 Agendada fora
 assert.strictEqual(P.empresa(ca, "2026-11-25", "2026-11-25", "Bruno").entrou, 1540); // pelo banco continua tudo
 console.log("auditoria (nomes, de fora, cerâmica, saldos, salário/comissão/acerto): tudo certo");

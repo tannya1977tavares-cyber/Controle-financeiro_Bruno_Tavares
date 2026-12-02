@@ -47,11 +47,11 @@ console.log("painel: tudo certo");
   P.definirModo("caixa");
   assert.deepStrictEqual(P.semana(c2, "2026-11-23", "2026-11-25", "Bruno").dias.slice(0, 3).map(d => d.acum), [1500, 4000, 2700]);
   P.definirModo("tijolo");
-  // 4 mil carregados × 600 = 2.400 na terça; o Pix de 1.000 à cerâmica na quarta não conta
-  assert.deepStrictEqual(P.semana(c2, "2026-11-23", "2026-11-25", "Bruno").dias.slice(0, 3).map(d => d.acum), [1500, 1600, 1300]);
+  // só o lucro das cargas carregadas, no dia: venda 5.000 − tijolo (4 mil carregados × 600 = 2.400) na terça; Pix e pagamento à cerâmica não entram
+  assert.deepStrictEqual(P.semana(c2, "2026-11-23", "2026-11-25", "Bruno").dias.slice(0, 3).map(d => d.acum), [0, 2600, 2600]);
   const e = P.empresa(c2, "2026-11-23", "2026-11-29", "Bruno");
-  assert.strictEqual(e.tijolo, 2400); assert.strictEqual(e.pagoCer, 1000);
-  assert.ok(e.saidas.some(x => x.nome === "Tijolo das cargas (carregado)")); assert.ok(!e.saidas.some(x => /^Compra de tijolo/.test(x.nome)));
+  assert.strictEqual(e.tijolo, 2400); assert.strictEqual(e.entrou, 5000); assert.strictEqual(e.cargas, 1);
+  assert.ok(e.saidas.some(x => x.nome === "Tijolo (cerâmica)")); assert.ok(!e.saidas.some(x => /^Compra de tijolo/.test(x.nome)));
   P.definirModo("caixa");
   console.log("painel com tijolo: tudo certo");
 }

@@ -848,7 +848,7 @@ function vPainel() {
   let h = '<section class="card pn-hero"><div class="row"><h2 style="margin:0">Lucro líquido da semana</h2><button class="small ghost" data-acao="pn-meta">Meta ' + brl0(meta) + "</button></div>" +
     '<div class="nav"><button class="small" data-acao="pn-semana" data-n="-7" aria-label="Semana anterior">‹</button><b>' + diaCurto(seg) + " a " + diaCurto(addDias(seg, 6)) + '</b><button class="small" data-acao="pn-semana" data-n="7" aria-label="Próxima semana">›</button></div>' +
     filtrosPn("pn-modo", L.pnModo === "tijolo" ? "tijolo" : "caixa", [["caixa", "Pelo banco"], ["tijolo", "Já descontando o tijolo"]]) +
-    (L.pnModo === "tijolo" ? '<p class="hint">Só conta cargas carregadas e entregues. Desconta o tijolo no dia em que a carga foi carregada, mesmo sem ter pago a cerâmica. Pix ou gasto de carga ainda agendada entra quando ela carregar.</p>' : "") +
+    (L.pnModo === "tijolo" ? '<p class="hint">Só as cargas carregadas na semana, no dia em que carregaram: venda menos tijolo, gastos da viagem, descarga, carregamento e motorista. Agendada não entra.</p>' : "") +
     '<div class="pn-big"><span class="' + (s.total >= 0 ? "pos" : "neg") + '">' + brl0(s.total) + '</span><small>de ' + brl0(meta) + " · " + rt.pct + "%</small></div>" +
     '<div class="pn-prog"><i style="width:' + Math.min(100, rt.pct) + '%"></i></div><p style="margin:8px 0 0">' + status + "</p>" +
     (atual && rt.previsao != null && !rt.batida ? '<p class="hint">No ritmo de agora, a semana fecha em ' + brl0(rt.previsao) + (rt.previsao >= meta ? ": dá pra bater." : ".") + "</p>" : "") +
@@ -1120,10 +1120,10 @@ function mostrarPerguntaSePrecisar() {
 function janelaCategoriaPn() {
   const de = L.pnSemana || R.segunda(hojeS()), ate = addDias(de, 6), x = P.empresa(ctx(), de, ate, euNome());
   const lista = (itens, cls) => itens.length ? itens.map(i => '<div class="row"><span class="grow">' + esc(i.nome) + '</span><b class="' + cls + '">' + brl0(i.v) + "</b></div>").join("") : '<p class="muted">Nada.</p>';
-  abrirJanela("<h2>Tijolos Tavares · " + diaCurto(de) + " a " + diaCurto(ate) + '</h2><p class="muted">Já descontando o tijolo das cargas</p>' +
+  abrirJanela("<h2>Tijolos Tavares · " + diaCurto(de) + " a " + diaCurto(ate) + '</h2><p class="muted">Lucro das cargas carregadas</p>' +
     '<h3 style="margin-top:10px">Entrou · ' + brl0(x.entrou) + "</h3>" + lista(x.entradas, "pos") + '<h3 style="margin-top:14px">Saiu · ' + brl0(x.saiu) + "</h3>" + lista(x.saidas, "neg") +
     '<div class="row" style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px"><b>Líquido</b><b class="' + (x.liquido >= 0 ? "pos" : "neg") + '" style="font-size:22px">' + brl0(x.liquido) + "</b></div>" +
-    (x.pagoCer ? '<p class="hint">Pago às cerâmicas nesta semana: ' + brl0(x.pagoCer) + ". Não entra aqui, porque o tijolo já está descontado pelas cargas.</p>" : "") +
+    '<p class="hint">Só as cargas carregadas ou entregues nesta semana. Despesas sem carga (contas, gastos gerais) ficam no "Pelo banco".</p>' +
     '<div class="btns"><button data-acao="fechar">Fechar</button></div>');
 }
 
