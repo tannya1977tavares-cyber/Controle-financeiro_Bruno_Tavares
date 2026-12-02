@@ -333,13 +333,13 @@ async function agendarLembretes() {
     const velhos = (pend.notifications || []).filter(n => n.id < 1000).map(n => ({ id: n.id }));
     if (velhos.length) await Notif.cancel({ notifications: velhos });
     const agora = Date.now(), lista = [];
-    const nAl = R.alertas(ctx(), agora, L.desde).length, nAj = R.cargasSemAjudante(ctx(), hojeS(), L.desde).length;
-    if (nAl + nAj) {
+    const nAl = R.alertas(ctx(), agora, L.desde).length;
+    if (nAl) {
       // a cada 4 horas, só entre 8h e 20h, nos próximos 2 dias
       let id = 100;
       for (let d = 0; d < 3 && id < 108; d++) for (const h of [8, 12, 16, 20]) {
         const t = pd(addDias(hojeS(), d)); t.setHours(h, 0, 0, 0);
-        if (t.getTime() > agora + 3.5 * 3600000 && id < 108) lista.push({ id: id++, title: nAl ? "Entrega sem recebimento" : "Ajudantes da carga", body: nAl ? nAl + (nAl > 1 ? " entregas esperando" : " entrega esperando") + " sua resposta: dinheiro ou prazo?" : "Diga quem foi de ajudante na carga.", schedule: { at: t, allowWhileIdle: true } });
+        if (t.getTime() > agora + 3.5 * 3600000 && id < 108) lista.push({ id: id++, title: "Entrega sem recebimento", body: nAl + (nAl > 1 ? " entregas esperando" : " entrega esperando") + " sua resposta: dinheiro ou prazo?", schedule: { at: t, allowWhileIdle: true } });
       }
     }
     // 20h do dia de cada carga futura que ainda não foi paga
@@ -481,7 +481,7 @@ function janelaLiquido(qual) {
 }
 
 function vInicio() {
-  const cx = ctx(), al = R.alertas(cx, Date.now(), L.desde), aj = R.cargasSemAjudante(cx, hojeS(), L.desde);
+  const cx = ctx(), al = R.alertas(cx, Date.now(), L.desde);
   const pend = D.movs.filter(m => m.pendente && !m.ignorado).sort((a, b) => msDe(a.quando) - msDe(b.quando));
   const de = L.mes + "-01", ate = fimMes(L.mes), r = R.resumoPeriodo(cx, de, ate);
   const abertas = R.entregasAbertas(cx);
@@ -491,7 +491,7 @@ function vInicio() {
   if (NATIVO && liberado && !leitor.conectado) h += '<section class="card red"><h2>O Android desligou a leitura das notificações</h2><p>Os Pix e compras podem não estar entrando sozinhos' + (leitor.ultimoAviso ? " desde " + diaCurto(R.diaDe(leitor.ultimoAviso)) : "") + '. Já pedi pra religar. Para não acontecer de novo:</p><ol class="passos"><li>Toque em <b>Bateria</b> e deixe o Financeiro Tavares <b>sem restrição</b>.</li><li>Se continuar, toque em <b>Abrir ajustes</b>, desligue e ligue de novo o Financeiro Tavares.</li></ol><div class="btns"><button class="pri" data-acao="bateria">Bateria</button><button data-acao="liberar">Abrir ajustes</button></div></section>';
   if (NATIVO && !liberado) h += '<section class="card red"><h2>Falta liberar a leitura das notificações</h2><ol class="passos"><li>Toque em <b>Abrir ajustes</b> e ative <b>Financeiro Tavares</b>.</li><li>Se o Android disser que é uma <b>configuração restrita</b>: toque em <b>Info do app</b>, depois nos <b>três pontinhos</b> lá em cima, em <b>Permitir configurações restritas</b>, e volte no passo 1.</li></ol><div class="btns"><button class="pri" data-acao="liberar">Abrir ajustes</button><button data-acao="info-app">Info do app</button></div></section>';
   if (al.length) h += '<section class="card red" data-acao="abrir-alertas" style="cursor:pointer"><h2 style="color:var(--danger)">' + al.length + (al.length > 1 ? " entregas sem recebimento" : " entrega sem recebimento") + '</h2><p>Toque pra dizer se o cliente pagou em dinheiro ou se você deu prazo.</p></section>';
-  if (aj.length) h += ajudantesHtml(aj[0]) + (aj.length > 1 ? '<p class="hint">Mais ' + (aj.length - 1) + " carga(s) esperando os ajudantes.</p>" : "");
+
   if (novaVersao) h += '<section class="card" style="border:2px solid var(--brand)"><h2>Versão nova disponível (1.0.' + novaVersao.n + ')</h2><p>Toque em Atualizar. O app baixa e instala por cima, sem perder nada.</p><div class="btns"><button class="pri" data-acao="atualizar-app">Atualizar</button></div>' + (atualizando ? '<p class="hint">' + esc(atualizando) + "</p>" : "") + "</section>";
   { const ab = R.contasAbertas(cx, hojeS()), v = ab.filter(c => c.vencida), l = ab.filter(c => c.logo);
     if (v.length) h += '<section class="card red" data-acao="ir-contas" style="cursor:pointer"><h2 style="color:var(--danger)">' + v.length + (v.length > 1 ? " contas vencidas" : " conta vencida") + " · " + brl0(v.reduce((t, c) => t + +c.valor, 0)) + '</h2><p class="muted">' + esc(v.slice(0, 3).map(c => c.descricao + " (" + diaCurto(c.vencimento) + ")").join(", ")) + "</p></section>";
@@ -774,13 +774,13 @@ function vLev() {
   const linhaEnt = (c, i) => { const e = c.entregas[i], k = c.id + "|" + i;
     return '<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row"><span class="grow trunc"><b>' + esc(e.cliente || "Sem nome") + "</b> · " + brl0(R.totalEntrega(e)) + "</span>" + chipEntrega(c, i) + '</div><div class="btns" style="margin-top:6px"><button class="small" data-acao="lev-ent" data-k="' + k + '" data-s="pix_manual">Pix</button><button class="small" data-acao="lev-ent" data-k="' + k + '" data-s="dinheiro">Dinheiro</button><button class="small" data-acao="lev-ent" data-k="' + k + '" data-s="prazo">Dei prazo</button><button class="small" data-acao="lev-ok" data-k="' + k + '" data-s="aberto">Não pagou ainda</button></div><div id="lev-' + k.replace("|", "-") + '"></div></div>'; };
   const ajud = c => { const v = viagemDe(c); if (v.principal !== c.id) return '<p class="hint" style="margin-top:8px">Foi junto na viagem de outra carga deste dia: os ajudantes são anotados lá, uma vez só.</p>';
-    const ok = D.info[c.id] && D.info[c.id].ajudantes_ok, l = D.ajudantes.filter(a => v.ids.includes(a.carga_id));
-    return ok ? '<div class="row" style="margin-top:8px"><span class="muted">Ajudantes: ' + (l.length ? esc(l.map(a => ((pessoaDe(a.pessoa_id) || {}).nome || "?") + " " + brl0(a.valor)).join(", ")) : "ninguém") + '</span><button class="small" data-acao="aj-editar" data-carga="' + c.id + '">Mudar</button></div>' : ajudantesHtml(c).replace('class="card warn"', 'class="" style="margin-top:10px"'); };
+    const l = D.ajudantes.filter(a => v.ids.includes(a.carga_id)), ok = l.length > 0 || v.ids.some(id => D.info[id] && D.info[id].ajudantes_ok);
+    return ok ? '<div class="row" style="margin-top:8px"><span class="muted">Ajudantes: ' + (l.length ? esc(l.map(a => ((pessoaDe(a.pessoa_id) || {}).nome || "?") + " " + brl0(a.valor)).join(", ")) : "ninguém") + '</span></div>' : '<p class="muted">Descarga ainda não registrada no Tijolos Tavares. Aguardando sincronização.</p>'; };
   const mesL = L.levMes, movsMes = D.movs.filter(m => m.tipo === "saida" && !m.ignorado && diaMov(m).slice(0, 7) === mesL).sort((a, b) => msDe(a.quando) - msDe(b.quando));
   const tot = es => movsMes.filter(m => m.escopo === es).reduce((t, m) => t + +m.valor, 0);
   const dPad = mesL === hoje.slice(0, 7) ? hoje : fimMes(mesL);
   return '<div class="btns"><button class="small" data-acao="lev-sair">‹ Voltar</button></div><h1 style="margin-top:12px">Levantamento</h1><p class="muted">O que você já respondeu continua salvo. Pode parar e voltar quando quiser.</p>' +
-    '<h2 style="margin-top:16px">1. Cargas das últimas 2 semanas</h2><p class="hint">Diga como cada cliente pagou e quem foi de ajudante.</p>' +
+    '<h2 style="margin-top:16px">1. Cargas das últimas 2 semanas</h2><p class="hint">Diga como cada cliente pagou. A descarga vem do Tijolos Tavares.</p>' +
     (cs.length ? cs.map(c => '<section class="card"><h3>' + esc(cap(diaLongo(c.data))) + ' <span class="chip">' + esc(c.vendedor || "") + "</span></h3>" + c.entregas.map((e, i) => linhaEnt(c, i)).join("") + ajud(c) + "</section>").join("") : '<p class="muted">Nenhuma carga nesse período.</p>') +
     '<h2 style="margin-top:20px">2. Gastos do mês</h2>' + navMes("lev-mes").replace(esc(mesLabel(L.mes)), esc(mesLabel(mesL))) +
     '<section class="card"><div class="grid2"><div class="field"><label for="lv-dia">Dia</label><input type="date" id="lv-dia" min="' + mesL + '-01" max="' + fimMes(mesL) + '" value="' + (L.levDia && L.levDia.slice(0, 7) === mesL ? L.levDia : dPad) + '"></div><div class="field"><label for="lv-valor">Valor (R$)</label><input id="lv-valor" inputmode="decimal" placeholder="0,00"></div></div>' +
@@ -1114,8 +1114,7 @@ function mostrarPerguntaSePrecisar() {
   const pend = D.movs.filter(m => m.pendente && !m.ignorado).sort((a, b) => msDe(a.quando) - msDe(b.quando));
   const depois = '<div class="btns"><button data-acao="perg-depois">Responder depois</button>' + (pend.length > 1 ? '<button class="ghost small" data-acao="pn-ir" data-t="inicio">Ver todas no Início</button>' : "") + "</div>";
   if (pend.length) { abrirJanela('<div data-pop="perg"><h2>Preciso de você' + (pend.length > 1 ? " (1 de " + pend.length + ")" : "") + "</h2>" + perguntaHtml(pend[0]) + depois + "</div>"); return; }
-  const aj = R.cargasSemAjudante(ctx(), hojeS(), L.desde);
-  if (aj.length) abrirJanela('<div data-pop="perg">' + ajudantesHtml(aj[0]) + depois + "</div>");
+
 }
 
 function janelaCategoriaPn() {
@@ -1182,7 +1181,7 @@ function render() {
   const nav = document.getElementById("nav"), syncbtn = document.getElementById("syncbtn");
   if (!D.perfil) { nav.hidden = true; syncbtn.hidden = true; document.getElementById("cfgbtn").hidden = true; main.innerHTML = vLogin(); return; }
   nav.hidden = false; syncbtn.hidden = false; document.getElementById("cfgbtn").hidden = false; syncbtn.textContent = sincronizando ? "Atualizando…" : "Atualizar";
-  const nPend = D.movs.filter(m => m.pendente && !m.ignorado).length + R.alertas(ctx(), Date.now(), L.desde).length + R.cargasSemAjudante(ctx(), hojeS(), L.desde).length;
+  const nPend = D.movs.filter(m => m.pendente && !m.ignorado).length + R.alertas(ctx(), Date.now(), L.desde).length;
   document.getElementById("tabs").style.gridTemplateColumns = "repeat(" + TABS.length + ",minmax(0,1fr))";
   document.getElementById("tabs").innerHTML = TABS.map(([k, t]) => '<button data-tab="' + k + '"' + (L.tab === k ? ' aria-current="page"' : "") + ">" + svg(k) + t + (k === "inicio" && nPend ? '<span class="badge">' + nPend + "</span>" : "") + "</button>").join("");
   if (modal.querySelector("[data-pop]")) fecharJanela(); // a pergunta respondida sai; a próxima aparece depois de desenhar
